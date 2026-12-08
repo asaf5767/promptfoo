@@ -835,6 +835,23 @@ describe('assertionFromString', () => {
     });
   });
 
+  it.each(['js', 'cjs', 'mjs', 'ts', 'cts', 'mts'])(
+    'should parse file:// JavaScript assertions that name an export (.%s)',
+    (extension) => {
+      expect(assertionFromString(`file://grader.${extension}:grade`)).toEqual({
+        type: 'javascript',
+        value: `file://grader.${extension}:grade`,
+      });
+    },
+  );
+
+  it('should parse a Windows file:// JavaScript assertion that names an export', () => {
+    expect(assertionFromString('file://C:/graders/grade.ts:grade')).toEqual({
+      type: 'javascript',
+      value: 'file://C:/graders/grade.ts:grade',
+    });
+  });
+
   it(`should parse file:// prefix assertion with function name`, () => {
     const assertion = assertionFromString('file://script.py:function_name');
     expect(assertion).toEqual({

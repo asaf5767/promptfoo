@@ -40,13 +40,30 @@ function parseFiniteNumber(value: string | undefined): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
+/**
+ * A `file://` assertion may name an export (`file://grader.js:grade`). The
+ * function suffix is not part of the extension, so extension checks have to
+ * look at the path before the final colon.
+ */
+function isJavascriptFileReference(value: string): boolean {
+  if (!value.startsWith('file://')) {
+    return false;
+  }
+  const rest = value.slice('file://'.length);
+  if (isJavascriptFile(rest)) {
+    return true;
+  }
+  const colon = rest.lastIndexOf(':');
+  return colon > 0 && isJavascriptFile(rest.slice(0, colon));
+}
+
 export function assertionFromString(expected: string): Assertion {
   // Legacy options
   if (
     expected.startsWith('javascript:') ||
     expected.startsWith('fn:') ||
     expected.startsWith('eval:') ||
-    (expected.startsWith('file://') && isJavascriptFile(expected.slice('file://'.length)))
+    isJavascriptFileReference(expected)
   ) {
     // TODO(1.0): delete eval: legacy option
     let sliceLength = 0;
