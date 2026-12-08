@@ -53,6 +53,26 @@ describe('extractVariablesFromTemplate', () => {
     expect(extractVariablesFromTemplate(template)).toEqual(['item.name', 'items']);
   });
 
+  it('should extract the iterable from whitespace-controlled for loops', () => {
+    const template = '{%- for item in items -%}{{ item.name }}{%- endfor -%}';
+    expect(extractVariablesFromTemplate(template)).toEqual(['item.name', 'items']);
+  });
+
+  it('should extract a dotted iterable instead of the loop target', () => {
+    const template = '{% for item in items.list %}{{ item.name }}{% endfor %}';
+    expect(extractVariablesFromTemplate(template)).toEqual(['item.name', 'items.list']);
+  });
+
+  it('should extract the iterable before a filter and drop every loop target', () => {
+    const template = '{% for item, idx in items | reverse %}{{ item }}-{{ idx }}{% endfor %}';
+    expect(extractVariablesFromTemplate(template)).toEqual(['items']);
+  });
+
+  it('should extract variables from whitespace-controlled if tags', () => {
+    const template = '{%- if user.age > 18 -%}Welcome, {{- user.name -}}!{%- endif -%}';
+    expect(extractVariablesFromTemplate(template)).toEqual(['user.age', 'user.name']);
+  });
+
   it('should extract variables with multiple occurrences', () => {
     const template = '{{ name }} {{ age }} {{ name }}';
     expect(extractVariablesFromTemplate(template)).toEqual(['name', 'age']);

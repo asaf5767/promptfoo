@@ -514,6 +514,15 @@ export function getNunjucksEngine(
   return env;
 }
 
+const TEMPLATE_IDENTIFIER = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
+
+function addTemplateIdentifier(variableSet: Set<string>, expression: string | undefined): void {
+  const identifier = expression?.trim();
+  if (identifier && TEMPLATE_IDENTIFIER.test(identifier)) {
+    variableSet.add(identifier);
+  }
+}
+
 /**
  * Parse Nunjucks template to extract variables.
  * @param template - The Nunjucks template string.
@@ -521,27 +530,30 @@ export function getNunjucksEngine(
  */
 export function extractVariablesFromTemplate(template: string): string[] {
   const variableSet = new Set<string>();
-  const regex =
-    /\{\{[\s]*([^{}\s|]+)[\s]*(?:\|[^}]+)?\}\}|\{%[\s]*(?:if|for)[\s]+([^{}\s]+)[\s]*.*?%\}/g;
+  const outputOrIfRegex =
+    /\{\{-?[\s]*([^{}\s|]+)[\s]*(?:\|[^}]*?)?-?\}\}|\{%-?[\s]*if[\s]+([^{}\s]+)[\s]*.*?-?%\}/g;
+  // Targets may be a comma-separated list (`item, idx`). The iterable may be a
+  // dotted path or a filtered expression (`items.list | reverse`). Whitespace
+  // control (`{%-` / `-%}`) is optional on both sides.
+  const forLoopRegex = /\{%-?[\s]*for[\s]+(.+?)[\s]+in[\s]+([\s\S]+?)\s*-?%\}/g;
   const commentRegex = /\{#[\s\S]*?#\}/g;
 
   // Remove comments
   template = template.replace(commentRegex, '');
 
-  let match;
-  while ((match = regex.exec(template)) !== null) {
-    const variable = match[1] || match[2];
-    if (variable) {
-      // Split by dot and add only the full path
-      variableSet.add(variable);
-    }
+  for (const match of template.matchAll(outputOrIfRegex)) {
+    addTemplateIdentifier(variableSet, match[1] || match[2]);
   }
 
-  // Handle for loops separately
-  const forLoopRegex = /\{%[\s]*for[\s]+(\w+)[\s]+in[\s]+(\w+)[\s]*%\}/g;
-  while ((match = forLoopRegex.exec(template)) !== null) {
-    variableSet.delete(match[1]); // Remove loop variable
-    variableSet.add(match[2]); // Add the iterated variable
+  for (const match of template.matchAll(forLoopRegex)) {
+    for (const target of match[1].split(',')) {
+      const loopVariable = target.trim();
+      if (TEMPLATE_IDENTIFIER.test(loopVariable)) {
+        variableSet.delete(loopVariable);
+      }
+    }
+    // A filter applies to the iterable; it is not a separate input variable.
+    addTemplateIdentifier(variableSet, match[2].split('|', 1)[0]);
   }
 
   return Array.from(variableSet);
