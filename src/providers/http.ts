@@ -1404,7 +1404,22 @@ export function determineRequestBody(
   }
 
   if (contentType) {
-    // For JSON content type
+    // For JSON content type. Arrays are request bodies (for example a messages
+    // list). Object.assign copies their indexes into a plain object and skips
+    // template rendering, so render arrays on their own.
+    if (Array.isArray(parsedPrompt)) {
+      return processJsonBody(parsedPrompt, vars);
+    }
+    if (Array.isArray(actualConfigBody)) {
+      return processJsonBody(actualConfigBody, {
+        ...vars,
+        // An object transform is not a prompt string. Keep the caller's prompt
+        // variable so {{ prompt }} inside the array still renders.
+        ...(parsedPrompt !== null && parsedPrompt !== undefined && typeof parsedPrompt !== 'object'
+          ? { prompt: parsedPrompt }
+          : {}),
+      });
+    }
     if (typeof parsedPrompt === 'object' && parsedPrompt !== null) {
       // If parser returned an object, merge it with config body
       return Object.assign({}, actualConfigBody || {}, parsedPrompt);

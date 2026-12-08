@@ -148,6 +148,47 @@ describe('determineRequestBody', () => {
     expect(result).toEqual(['static', 'test prompt']);
   });
 
+  it('renders an array JSON body when the request transform returns an object', () => {
+    const result = determineRequestBody(
+      true,
+      { role: 'user', content: 'transformed' },
+      [
+        { role: 'system', content: 'stay' },
+        { role: 'user', content: '{{ prompt }}' },
+      ],
+      { prompt: 'hello' },
+    );
+
+    expect(result).toEqual([
+      { role: 'system', content: 'stay' },
+      { role: 'user', content: 'hello' },
+    ]);
+  });
+
+  it('renders a stringified array JSON body when the request transform returns an object', () => {
+    const result = determineRequestBody(
+      true,
+      { extra: true },
+      '[{"role":"user","content":"{{ prompt }}"}]',
+      { prompt: 'hello' },
+    );
+
+    expect(result).toEqual([{ role: 'user', content: 'hello' }]);
+  });
+
+  it('renders templates in an array returned by the request transform', () => {
+    const result = determineRequestBody(
+      true,
+      [{ role: 'user', content: '{{ name }}' }],
+      undefined,
+      {
+        name: 'Ada',
+      },
+    );
+
+    expect(result).toEqual([{ role: 'user', content: 'Ada' }]);
+  });
+
   describe('stringified JSON body handling', () => {
     it('should parse stringified JSON body when content type is JSON', () => {
       // This simulates the bug case where body was saved as a string
